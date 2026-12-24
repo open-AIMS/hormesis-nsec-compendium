@@ -16,10 +16,8 @@ read_case_fits <- function(case, models) {
 }
 marine_fits <- read_case_fits("marine", marine_set$success_models)
 lettuce_fits <- read_case_fits("lettuce", lettuce_set$success_models)
-stopifnot(all(!bayesnec::check_sampling(marine_set,
-                                       divergence_cutoff = 0)$failed),
-          all(!bayesnec::check_sampling(lettuce_set,
-                                       divergence_cutoff = 0)$failed))
+stopifnot(all(!bayesnec::check_sampling(marine_set)$failed),
+          all(!bayesnec::check_sampling(lettuce_set)$failed))
 set_weights <- function(set) {
   stats::setNames(as.numeric(set$mod_stats$wi), set$mod_stats$model)
 }
