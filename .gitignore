@@ -6,3 +6,4 @@ ignore/
 vignette-fig-*.png
 *.knit.md
 prompts/
+superceded/

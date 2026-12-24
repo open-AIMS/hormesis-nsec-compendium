@@ -7,46 +7,66 @@ source("analysis/hormesis_negri.R")
 lettuce <- read.csv("data/hormesis_lettuce_1993.csv")
 negri <- read.csv("ignore/hormesis_data/hormesis_negri_2021.csv")
 negri$conc <- (negri$source_conc_ug_l_tah - 1) / 1000
-# Every candidate is fitted at the bnec() sampling defaults, which are 10,000
-# iterations of which 8,000 are warmup. Raising adapt_delta here would pre-empt
-# refit_failing() below, which raises it only for an equation that diverged.
+# Every candidate is fitted at the bnec() iteration defaults, which are 10,000
+# iterations of which 8,000 are warmup. adapt_delta is set per equation: these
+# curves need a smaller step than the brms default takes.
 fit_negri <- bnec(sgr ~ crf(conc, model = "neclinhorme"),
                   data = negri, family = gaussian(),
-                  chains = 4, cores = 4, seed = 570)
+                  chains = 4, cores = 4, seed = 570,
+                  control = list(adapt_delta = 0.995, max_treedepth = 12))
 
 fit_negri_smooth <- bnec(sgr ~ crf(conc, model = "ecxhormebc4"),
                          data = negri, family = gaussian(),
-                         chains = 4, cores = 4, seed = 570)
+                         chains = 4, cores = 4, seed = 570,
+                         control = list(adapt_delta = 0.995,
+                                        max_treedepth = 12))
 
 fit_negri_monotone <- bnec(sgr ~ crf(conc, model = "neclin"),
                            data = negri, family = gaussian(),
-                           chains = 4, cores = 4, seed = 570)
+                           chains = 4, cores = 4, seed = 570,
+                           control = list(adapt_delta = 0.995,
+                                          max_treedepth = 12))
 fit_marine_nechorme <- bnec(sgr ~ crf(conc, model = "nechorme"),
                             data = negri, family = gaussian(), chains = 4,
-                            cores = 4, seed = 570)
+                            cores = 4, seed = 570,
+                            control = list(adapt_delta = 0.995,
+                                           max_treedepth = 12))
 fit_marine_nechorme4 <- bnec(sgr ~ crf(conc, model = "nechorme4"),
                              data = negri, family = gaussian(), chains = 4,
-                             cores = 4, seed = 570)
+                             cores = 4, seed = 570,
+                             control = list(adapt_delta = 0.995,
+                                            max_treedepth = 12))
 fit_marine_bc5 <- bnec(sgr ~ crf(conc, model = "ecxhormebc5"),
                        data = negri, family = gaussian(),
-                       chains = 4, cores = 4, seed = 570, init = 0)
+                       chains = 4, cores = 4, seed = 570, init = 0,
+                       control = list(adapt_delta = 0.995,
+                                      max_treedepth = 12))
 fit_lettuce <- bnec(weight ~ crf(log(conc + 0.1), model = "neclinhorme"),
                     data = lettuce, family = gaussian(),
-                    chains = 4, cores = 4, seed = 570)
+                    chains = 4, cores = 4, seed = 570,
+                    control = list(adapt_delta = 0.99, max_treedepth = 12))
 fit_lettuce_nechorme <- bnec(weight ~ crf(log(conc + 0.1), model = "nechorme"),
                              data = lettuce, family = gaussian(), chains = 4,
-                             cores = 4, seed = 570)
+                             cores = 4, seed = 570,
+                             control = list(adapt_delta = 0.99,
+                                            max_treedepth = 12))
 fit_lettuce_nechorme4 <- bnec(weight ~ crf(log(conc + 0.1), model = "nechorme4"),
                               data = lettuce, family = gaussian(), chains = 4,
-                              cores = 4, seed = 570)
+                              cores = 4, seed = 570,
+                              control = list(adapt_delta = 0.99,
+                                             max_treedepth = 12))
 fit_lettuce_ecxhormebc4 <- bnec(weight ~ crf(log(conc + 0.1),
                                              model = "ecxhormebc4"),
                                 data = lettuce, family = gaussian(), chains = 4,
-                                cores = 4, seed = 570)
+                                cores = 4, seed = 570,
+                                control = list(adapt_delta = 0.99,
+                                               max_treedepth = 12))
 fit_lettuce_bc5 <- bnec(weight ~ crf(log(conc + 0.1),
                                      model = "ecxhormebc5"),
                         data = lettuce, family = gaussian(), chains = 4,
-                        cores = 4, seed = 570, init = 0)
+                        cores = 4, seed = 570, init = 0,
+                        control = list(adapt_delta = 0.999,
+                                       max_treedepth = 12))
 saveRDS(fit_negri, "ignore/hormesis_data/fit_neclinhorme.rds")
 saveRDS(fit_negri_smooth, "ignore/hormesis_data/fit_ecxhormebc4.rds")
 saveRDS(fit_negri_monotone, "ignore/hormesis_data/fit_neclin.rds")
@@ -84,9 +104,11 @@ sampling_table <- function(fits, case, stage) {
   }))
 }
 # refit_failing() refits each failing equation once under the same prior with
-# 60% more iterations, keeping its warmup, and raises adapt_delta to 0.99 where
-# the equation diverged. Pass the screen's divergence_cutoff, so that an
-# equation with any divergence is refitted before the screen can exclude it.
+# 60% more iterations, keeping its warmup and the adapt_delta the equation was
+# fitted at, which is above the 0.99 it would otherwise raise it to. Pass the
+# screen's divergence_cutoff, so that an equation with any divergence is
+# refitted before the screen can exclude it. Passing iter, warmup, thin, chains
+# or control here would turn off the iteration multiplier.
 refit_case <- function(fits) {
   lapply(fits, function(fit) {
     refit_failing(fit, divergence_cutoff = 0, refresh = 0)
