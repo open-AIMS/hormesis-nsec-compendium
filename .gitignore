@@ -5,3 +5,4 @@ ignore/
 *.pdf
 vignette-fig-*.png
 *.knit.md
+prompts/

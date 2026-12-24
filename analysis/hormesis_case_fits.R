@@ -7,65 +7,46 @@ source("analysis/hormesis_negri.R")
 lettuce <- read.csv("data/hormesis_lettuce_1993.csv")
 negri <- read.csv("ignore/hormesis_data/hormesis_negri_2021.csv")
 negri$conc <- (negri$source_conc_ug_l_tah - 1) / 1000
+# Every candidate is fitted at the bnec() sampling defaults, which are 10,000
+# iterations of which 8,000 are warmup. Raising adapt_delta here would pre-empt
+# refit_failing() below, which raises it only for an equation that diverged.
 fit_negri <- bnec(sgr ~ crf(conc, model = "neclinhorme"),
                   data = negri, family = gaussian(),
-                  chains = 4, cores = 4, iter = 2000, warmup = 1000,
-                  seed = 570,
-                  control = list(adapt_delta = 0.995, max_treedepth = 12))
+                  chains = 4, cores = 4, seed = 570)
 
 fit_negri_smooth <- bnec(sgr ~ crf(conc, model = "ecxhormebc4"),
                          data = negri, family = gaussian(),
-                         chains = 4, cores = 4, iter = 2000, warmup = 1000,
-                         seed = 570, control = list(adapt_delta = 0.995,
-                                                    max_treedepth = 12))
+                         chains = 4, cores = 4, seed = 570)
 
 fit_negri_monotone <- bnec(sgr ~ crf(conc, model = "neclin"),
                            data = negri, family = gaussian(),
-                           chains = 4, cores = 4, iter = 2000, warmup = 1000,
-                           seed = 570, control = list(adapt_delta = 0.995,
-                                                      max_treedepth = 12))
+                           chains = 4, cores = 4, seed = 570)
 fit_marine_nechorme <- bnec(sgr ~ crf(conc, model = "nechorme"),
                             data = negri, family = gaussian(), chains = 4,
-                            cores = 4, iter = 2000, warmup = 1000, seed = 570,
-                            control = list(adapt_delta = 0.995,
-                                           max_treedepth = 12))
+                            cores = 4, seed = 570)
 fit_marine_nechorme4 <- bnec(sgr ~ crf(conc, model = "nechorme4"),
                              data = negri, family = gaussian(), chains = 4,
-                             cores = 4, iter = 2000, warmup = 1000, seed = 570,
-                             control = list(adapt_delta = 0.995,
-                                            max_treedepth = 12))
+                             cores = 4, seed = 570)
 fit_marine_bc5 <- bnec(sgr ~ crf(conc, model = "ecxhormebc5"),
-                       data = negri, family = gaussian(), chains = 4,
-                       cores = 4, iter = 2000, warmup = 1000, seed = 570,
-                       init = 0, control = list(adapt_delta = 0.995,
-                                                max_treedepth = 12))
+                       data = negri, family = gaussian(),
+                       chains = 4, cores = 4, seed = 570, init = 0)
 fit_lettuce <- bnec(weight ~ crf(log(conc + 0.1), model = "neclinhorme"),
                     data = lettuce, family = gaussian(),
-                    chains = 4, cores = 4, iter = 2000, warmup = 1000,
-                    seed = 570, control = list(adapt_delta = 0.99,
-                                               max_treedepth = 12))
+                    chains = 4, cores = 4, seed = 570)
 fit_lettuce_nechorme <- bnec(weight ~ crf(log(conc + 0.1), model = "nechorme"),
                              data = lettuce, family = gaussian(), chains = 4,
-                             cores = 4, iter = 2000, warmup = 1000, seed = 570,
-                             control = list(adapt_delta = 0.99,
-                                            max_treedepth = 12))
+                             cores = 4, seed = 570)
 fit_lettuce_nechorme4 <- bnec(weight ~ crf(log(conc + 0.1), model = "nechorme4"),
                               data = lettuce, family = gaussian(), chains = 4,
-                              cores = 4, iter = 2000, warmup = 1000, seed = 570,
-                              control = list(adapt_delta = 0.99,
-                                             max_treedepth = 12))
+                              cores = 4, seed = 570)
 fit_lettuce_ecxhormebc4 <- bnec(weight ~ crf(log(conc + 0.1),
                                              model = "ecxhormebc4"),
                                 data = lettuce, family = gaussian(), chains = 4,
-                                cores = 4, iter = 2000, warmup = 1000,
-                                seed = 570, control = list(adapt_delta = 0.99,
-                                                           max_treedepth = 12))
+                                cores = 4, seed = 570)
 fit_lettuce_bc5 <- bnec(weight ~ crf(log(conc + 0.1),
                                      model = "ecxhormebc5"),
                         data = lettuce, family = gaussian(), chains = 4,
-                        cores = 4, iter = 2000, warmup = 1000, seed = 570,
-                        init = 0, control = list(adapt_delta = 0.999,
-                                                 max_treedepth = 12))
+                        cores = 4, seed = 570, init = 0)
 saveRDS(fit_negri, "ignore/hormesis_data/fit_neclinhorme.rds")
 saveRDS(fit_negri_smooth, "ignore/hormesis_data/fit_ecxhormebc4.rds")
 saveRDS(fit_negri_monotone, "ignore/hormesis_data/fit_neclin.rds")
@@ -82,23 +63,6 @@ saveRDS(fit_lettuce_ecxhormebc4,
 saveRDS(fit_lettuce_bc5,
         "ignore/hormesis_data/fit_lettuce_log_ecxhormebc5.rds")
 
-# Retain equations whose final sampler has Rhat <= 1.01, ESS >= 400 and no
-# divergent transitions. Longer runs preserve 4000 post-warm-up draws per fit.
-refit_longer <- function(fit, adapt_delta) {
-  update(fit, iter = 6000, warmup = 4000, thin = 2, seed = 570,
-         control = list(adapt_delta = adapt_delta, max_treedepth = 15),
-         refresh = 0)
-}
-fit_negri <- refit_longer(fit_negri, 0.999)
-fit_marine_bc5 <- refit_longer(fit_marine_bc5, 0.999)
-# nechorme4 failed on Rhat and ESS without divergences, so refit it longer under
-# the same prior before the screen can exclude it.
-fit_marine_nechorme4 <- refit_longer(fit_marine_nechorme4, 0.995)
-fit_lettuce_nechorme4 <- refit_longer(fit_lettuce_nechorme4, 0.999)
-fit_lettuce_ecxhormebc4 <- refit_longer(fit_lettuce_ecxhormebc4, 0.99)
-fit_lettuce_ecxhormebc4 <- refit_longer(fit_lettuce_ecxhormebc4, 0.9999)
-fit_lettuce_bc5 <- refit_longer(fit_lettuce_bc5, 0.9999)
-
 marine_fits <- list(neclin = fit_negri_monotone,
                     neclinhorme = fit_negri,
                     nechorme = fit_marine_nechorme,
@@ -110,11 +74,31 @@ lettuce_fits <- list(neclinhorme = fit_lettuce,
                      nechorme4 = fit_lettuce_nechorme4,
                      ecxhormebc4 = fit_lettuce_ecxhormebc4,
                      ecxhormebc5 = fit_lettuce_bc5)
-retain_sampled <- function(fits, case) {
-  diagnostics <- do.call(rbind, lapply(names(fits), function(model) {
-    data.frame(case = case,
+# Retain equations whose final sampler has Rhat <= 1.01, ESS >= 400 and no
+# divergent transitions. The stage column distinguishes the fit at the bnec()
+# defaults from the fit the screen read.
+sampling_table <- function(fits, case, stage) {
+  do.call(rbind, lapply(names(fits), function(model) {
+    data.frame(case = case, stage = stage,
                check_sampling(fits[[model]], divergence_cutoff = 0))
   }))
+}
+# refit_failing() refits each failing equation once under the same prior with
+# 60% more iterations, keeping its warmup, and raises adapt_delta to 0.99 where
+# the equation diverged. Pass the screen's divergence_cutoff, so that an
+# equation with any divergence is refitted before the screen can exclude it.
+refit_case <- function(fits) {
+  lapply(fits, function(fit) {
+    refit_failing(fit, divergence_cutoff = 0, refresh = 0)
+  })
+}
+fitted_diagnostics <- rbind(sampling_table(marine_fits, "marine", "fitted"),
+                            sampling_table(lettuce_fits, "lettuce", "fitted"))
+print(fitted_diagnostics, digits = 3)
+marine_fits <- refit_case(marine_fits)
+lettuce_fits <- refit_case(lettuce_fits)
+retain_sampled <- function(fits, case) {
+  diagnostics <- sampling_table(fits, case, "screened")
   kept <- fits[!diagnostics$failed]
   if (length(kept) < 2) stop("Fewer than two equations passed the sampler screen")
   set.seed(570)
@@ -130,7 +114,8 @@ lettuce_set <- amend(lettuce_result$set,
                      loo_controls = list(fitting = list(reloo = TRUE)))
 stopifnot(all(!check_sampling(marine_set, divergence_cutoff = 0)$failed),
           all(!check_sampling(lettuce_set, divergence_cutoff = 0)$failed))
-write.csv(rbind(marine_result$diagnostics, lettuce_result$diagnostics),
+write.csv(rbind(fitted_diagnostics, marine_result$diagnostics,
+                lettuce_result$diagnostics),
           "data/hormesis_sampler_diagnostics.csv", row.names = FALSE)
 saveRDS(marine_set, "ignore/hormesis_data/marine_set_final.rds")
 saveRDS(lettuce_set, "ignore/hormesis_data/lettuce_set_final.rds")
